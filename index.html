@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AetherInvoice - Modern Invoice Generator</title>
+  <meta name="description" content="Generate, save, and download high-quality professional invoices instantly. Clean blue and white theme.">
+  <!-- Google Fonts - Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Firebase SDK Compat Version -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container" inert>
+    <!-- Header -->
+    <header class="app-header no-print">
+      <div class="header-logo">
+        <div class="logo-icon">
+          <i data-lucide="file-text"></i>
+        </div>
+        <div class="logo-text">
+          <h1>Aether<span>Invoice</span></h1>
+          <p>Professional Invoice Engine</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <!-- Document Actions Group -->
+        <div class="header-group">
+          <button id="btn-new" class="btn btn-secondary" title="Create New Draft">
+            <i data-lucide="file-plus"></i>
+            <span>New</span>
+          </button>
+          <button id="btn-save" class="btn btn-primary" title="Save Invoice">
+            <i data-lucide="save"></i>
+            <span>Save</span>
+          </button>
+          <button id="btn-print" class="btn btn-accent" title="Download PDF or Print">
+            <i data-lucide="download"></i>
+            <span>Print / PDF</span>
+          </button>
+        </div>
+
+        <div class="header-divider"></div>
+
+        <!-- Database Sync Group -->
+        <div class="header-group">
+          <button id="btn-saved-invoices" class="btn btn-secondary" title="View Saved Invoices">
+            <i data-lucide="folder-open"></i>
+            <span>Saved Invoices</span>
+            <span class="badge" id="saved-count">0</span>
+            <i data-lucide="cloud" class="sync-indicator local-mode" id="sync-icon" title="Local Storage Mode"></i>
+          </button>
+        </div>
+
+        <div class="header-divider"></div>
+
+        <!-- Theme Toggle -->
+        <button id="btn-theme-toggle" class="btn-theme-toggle" title="Toggle Theme">
+          <i data-lucide="moon" class="theme-icon-dark"></i>
+          <i data-lucide="sun" class="theme-icon-light hidden"></i>
+        </button>
+
+        <div class="header-divider"></div>
+
+        <!-- Auth Section -->
+        <div class="auth-header-block">
+          <button id="btn-login-modal" class="btn btn-secondary">
+            <i data-lucide="user"></i>
+            <span>Sign In</span>
+          </button>
+          <div id="user-profile-block" class="user-profile-block hidden">
+            <div class="user-avatar" id="user-avatar" title="Profile">UI</div>
+            <button id="btn-logout" class="btn-icon-delete" title="Sign Out">
+              <i data-lucide="log-out"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace-grid">
+      <!-- Editor Column -->
+      <section class="editor-pane no-print">
+        <div class="card-group">
+          <!-- Accordion Header: Business details -->
+          <div class="card">
+            <div class="card-header" data-toggle="section-business">
+              <div class="title-with-icon">
+                <i data-lucide="building"></i>
+                <h2>Your Business Details</h2>
+              </div>
+              <i data-lucide="chevron-down" class="accordion-arrow"></i>
+            </div>
+            <div class="card-body" id="section-business">
+              <div class="form-grid">
+                <div class="form-group col-span-2">
+                  <label for="biz-logo-upload" class="logo-upload-label">
+                    <span class="logo-upload-placeholder" id="logo-preview-container">
+                      <i data-lucide="image" class="logo-placeholder-icon"></i>
+                      <span>Upload Logo (optional)</span>
+                    </span>
+                    <input type="file" id="biz-logo-upload" accept="image/*" class="hidden-input">
+                  </label>
+                  <button type="button" id="btn-remove-logo" class="btn btn-link hidden">Remove logo</button>
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="biz-name">Business Name *</label>
+                  <input type="text" id="biz-name" placeholder="Acme Corporation" value="Acme Corporation">
+                </div>
+                <div class="form-group">
+                  <label for="biz-email">Email Address</label>
+                  <input type="email" id="biz-email" placeholder="billing@acme.com" value="billing@acme.com">
+                </div>
+                <div class="form-group">
+                  <label for="biz-phone">Phone Number</label>
+                  <input type="text" id="biz-phone" placeholder="+1 (555) 019-2834" value="+1 (555) 019-2834">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="biz-address">Address</label>
+                  <input type="text" id="biz-address" placeholder="123 Industrial Parkway" value="123 Industrial Parkway">
+                </div>
+                <div class="form-group">
+                  <label for="biz-city">City, State & Zip</label>
+                  <input type="text" id="biz-city" placeholder="Metropolis, NY 10001" value="Metropolis, NY 10001">
+                </div>
+                <div class="form-group">
+                  <label for="biz-country">Country</label>
+                  <input type="text" id="biz-country" placeholder="United States" value="United States">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Client details -->
+          <div class="card">
+            <div class="card-header" data-toggle="section-client">
+              <div class="title-with-icon">
+                <i data-lucide="users"></i>
+                <h2>Client Details</h2>
+              </div>
+              <i data-lucide="chevron-down" class="accordion-arrow"></i>
+            </div>
+            <div class="card-body" id="section-client">
+              <div class="form-grid">
+                <div class="form-group col-span-2">
+                  <label for="client-name">Contact Person Name</label>
+                  <input type="text" id="client-name" placeholder="John Doe" value="John Doe">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="client-biz">Client Business Name *</label>
+                  <input type="text" id="client-biz" placeholder="Stark Industries" value="Stark Industries">
+                </div>
+                <div class="form-group">
+                  <label for="client-email">Email Address</label>
+                  <input type="email" id="client-email" placeholder="john@stark.com" value="john@stark.com">
+                </div>
+                <div class="form-group">
+                  <label for="client-phone">Phone Number</label>
+                  <input type="text" id="client-phone" placeholder="+1 (555) 043-9821" value="+1 (555) 043-9821">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="client-address">Address</label>
+                  <input type="text" id="client-address" placeholder="10880 Malibu Point" value="10880 Malibu Point">
+                </div>
+                <div class="form-group">
+                  <label for="client-city">City, State & Zip</label>
+                  <input type="text" id="client-city" placeholder="Malibu, CA 90265" value="Malibu, CA 90265">
+                </div>
+                <div class="form-group">
+                  <label for="client-country">Country</label>
+                  <input type="text" id="client-country" placeholder="United States" value="United States">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Invoice Details -->
+          <div class="card">
+            <div class="card-header" data-toggle="section-meta">
+              <div class="title-with-icon">
+                <i data-lucide="calendar"></i>
+                <h2>Invoice Details</h2>
+              </div>
+              <i data-lucide="chevron-down" class="accordion-arrow"></i>
+            </div>
+            <div class="card-body" id="section-meta">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="invoice-number">Invoice Number *</label>
+                  <input type="text" id="invoice-number" placeholder="INV-2026-001" value="INV-2206-001">
+                </div>
+                <div class="form-group">
+                  <label for="invoice-currency">Currency</label>
+                  <select id="invoice-currency">
+                    <option value="$">USD ($)</option>
+                    <option value="€">EUR (€)</option>
+                    <option value="£">GBP (£)</option>
+                    <option value="₹">INR (₹)</option>
+                    <option value="¥">JPY (¥)</option>
+                    <option value="A$">AUD (A$)</option>
+                    <option value="C$">CAD (C$)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="invoice-date">Issue Date</label>
+                  <input type="date" id="invoice-date">
+                </div>
+                <div class="form-group">
+                  <label for="invoice-due-date">Due Date</label>
+                  <input type="date" id="invoice-due-date">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Services / Items Details -->
+          <div class="card">
+            <div class="card-header" data-toggle="section-items">
+              <div class="title-with-icon">
+                <i data-lucide="shopping-bag"></i>
+                <h2>Services & Products</h2>
+              </div>
+              <i data-lucide="chevron-down" class="accordion-arrow"></i>
+            </div>
+            <div class="card-body" id="section-items">
+              <div class="items-list-container">
+                <div class="item-headers">
+                  <span class="hdr-desc">Service / Description</span>
+                  <span class="hdr-qty">Qty</span>
+                  <span class="hdr-price">Price</span>
+                  <span class="hdr-total">Total</span>
+                  <span class="hdr-actions"></span>
+                </div>
+                <div id="items-rows-container">
+                  <!-- Dynamically populated rows -->
+                </div>
+                <button type="button" id="btn-add-item" class="btn btn-secondary btn-full mt-3">
+                  <i data-lucide="plus"></i>
+                  <span>Add Line Item</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tax & Discounts -->
+          <div class="card">
+            <div class="card-header" data-toggle="section-adjustments">
+              <div class="title-with-icon">
+                <i data-lucide="percent"></i>
+                <h2>Taxes, Discounts & Terms</h2>
+              </div>
+              <i data-lucide="chevron-down" class="accordion-arrow"></i>
+            </div>
+            <div class="card-body" id="section-adjustments">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="tax-rate">Tax Rate (%)</label>
+                  <input type="number" id="tax-rate" min="0" max="100" step="0.01" placeholder="0" value="10">
+                </div>
+                <div class="form-group">
+                  <label for="discount-rate">Discount (%)</label>
+                  <input type="number" id="discount-rate" min="0" max="100" step="0.01" placeholder="0" value="5">
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="invoice-notes">Client Notes</label>
+                  <textarea id="invoice-notes" rows="2" placeholder="Thank you for your business!"></textarea>
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="invoice-terms">Terms &amp; Conditions</label>
+                  <textarea id="invoice-terms" rows="2" placeholder="Payment is due within 14 days of invoice date."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Live Preview Column -->
+      <section class="preview-pane">
+        <div class="preview-sticky-wrapper">
+          <div class="preview-toolbar no-print">
+            <span class="indicator">
+              <span class="pulse-dot"></span>
+              Live Preview
+            </span>
+            <span class="page-size-hint">A4 Printable Page</span>
+          </div>
+
+          <!-- A4 Sheet Container -->
+          <div class="invoice-a4-sheet" id="invoice-preview-sheet">
+            <!-- Header Section -->
+            <div class="invoice-sheet-header">
+              <div class="invoice-brand-block">
+                <div class="preview-logo-wrapper" id="preview-logo-wrapper">
+                  <div class="invoice-logo-default">
+                    <i data-lucide="file-text"></i>
+                  </div>
+                </div>
+                <div class="brand-text">
+                  <h3 id="p-biz-name">Acme Corporation</h3>
+                  <p id="p-biz-address-full">123 Industrial Parkway, Metropolis, NY 10001, United States</p>
+                  <p id="p-biz-contact">billing@acme.com | +1 (555) 019-2834</p>
+                </div>
+              </div>
+              <div class="invoice-meta-block">
+                <span class="invoice-stamp">INVOICE</span>
+                <div class="meta-row">
+                  <span class="meta-lbl">Invoice #:</span>
+                  <span class="meta-val" id="p-invoice-number">INV-2206-001</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-lbl">Date:</span>
+                  <span class="meta-val" id="p-invoice-date">--/--/----</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-lbl">Due Date:</span>
+                  <span class="meta-val" id="p-invoice-due-date">--/--/----</span>
+                </div>
+                <div class="meta-row payment-status-badge-container">
+                  <span class="status-badge status-pending" id="p-payment-status">Due in 14 Days</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Client Info Section -->
+            <div class="invoice-sheet-billing">
+              <div class="billing-col">
+                <span class="section-title">Billed To</span>
+                <h4 id="p-client-biz">Stark Industries</h4>
+                <p id="p-client-name">Attn: John Doe</p>
+                <p id="p-client-address-full">10880 Malibu Point, Malibu, CA 90265, United States</p>
+                <p id="p-client-contact">john@stark.com | +1 (555) 043-9821</p>
+              </div>
+            </div>
+
+            <!-- Table Section -->
+            <div class="invoice-sheet-items">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th class="text-left">Description</th>
+                    <th class="text-right">Qty</th>
+                    <th class="text-right">Price</th>
+                    <th class="text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="p-table-body">
+                  <!-- JS inserts rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Totals and notes section -->
+            <div class="invoice-sheet-footer">
+              <div class="footer-notes-col">
+                <div id="p-notes-container" class="footer-note-block">
+                  <h5>Client Notes</h5>
+                  <p id="p-notes">Thank you for your business!</p>
+                </div>
+                <div id="p-terms-container" class="footer-note-block">
+                  <h5>Terms &amp; Conditions</h5>
+                  <p id="p-terms">Payment is due within 14 days of invoice date.</p>
+                </div>
+              </div>
+
+              <div class="footer-totals-col">
+                <div class="total-row">
+                  <span class="total-lbl">Subtotal:</span>
+                  <span class="total-val" id="p-subtotal">$0.00</span>
+                </div>
+                <div class="total-row highlight-discount" id="p-discount-row">
+                  <span class="total-lbl">Discount (<span id="p-discount-pct">0</span>%):</span>
+                  <span class="total-val" id="p-discount">-$0.00</span>
+                </div>
+                <div class="total-row" id="p-tax-row">
+                  <span class="total-lbl">Tax (<span id="p-tax-pct">0</span>%):</span>
+                  <span class="total-val" id="p-tax">$0.00</span>
+                </div>
+                <div class="total-row grand-total">
+                  <span class="total-lbl">Total Due:</span>
+                  <span class="total-val" id="p-grand-total">$0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Print footer block -->
+            <div class="invoice-print-footer">
+              <p>Generated by AetherInvoice Engine &bull; Page 1 of 1</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Saved Invoices Sidebar Drawer -->
+  <div class="drawer-overlay no-print" id="drawer-overlay"></div>
+  <aside class="saved-invoices-drawer no-print" id="saved-invoices-drawer">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <i data-lucide="database"></i>
+        <h2>Saved Invoices</h2>
+      </div>
+      <button class="btn-close-drawer" id="btn-close-drawer">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <div class="search-box">
+        <i data-lucide="search" class="search-icon"></i>
+        <input type="text" id="saved-search" placeholder="Search by client or invoice number...">
+      </div>
+      <div class="saved-list" id="saved-invoices-list">
+        <div class="empty-state">
+          <i data-lucide="folder-open"></i>
+          <p>No saved invoices yet</p>
+          <span>Fill details and click "Save" to keep copies locally.</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Auth Modal -->
+  <div class="auth-modal-overlay no-print" id="auth-modal-overlay"></div>
+  <div class="auth-modal-container no-print" id="auth-modal">
+    <div class="auth-card">
+      <button class="btn-close-auth-modal" id="btn-close-auth" title="Close">
+        <i data-lucide="x"></i>
+      </button>
+      <div class="auth-logo">
+        <i data-lucide="file-text"></i>
+        <span>Aether<span>Invoice</span></span>
+      </div>
+      <h2 id="auth-modal-title" class="auth-title">Create Account</h2>
+      <p id="auth-modal-subtitle" class="auth-subtitle">Start generating professional invoices</p>
+      
+      <form id="auth-form" class="auth-form">
+        <div class="auth-input-group">
+          <label for="auth-email">Email Address</label>
+          <input type="email" id="auth-email" required placeholder="name@company.com">
+        </div>
+        <div class="auth-input-group">
+          <label for="auth-password">Password</label>
+          <input type="password" id="auth-password" required placeholder="••••••••" minlength="6">
+        </div>
+        <button type="submit" id="btn-auth-submit" class="btn btn-primary auth-submit-btn">Sign Up</button>
+      </form>
+      
+      <div class="auth-toggle-link text-center">
+        <span id="auth-toggle-text" class="text-muted">Already have an account?</span>
+        <button id="btn-toggle-auth-mode" class="btn-link">Sign in</button>
+      </div>
+      <div id="auth-error-message" class="auth-error-msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast no-print">
+    <span id="toast-message">Invoice saved successfully!</span>
+  </div>
+
+  <!-- App Main Scripts -->
+  <script type="module" src="main.js"></script>
+</body>
+</html>
